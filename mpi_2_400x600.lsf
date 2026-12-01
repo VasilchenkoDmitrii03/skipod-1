@@ -1,0 +1,9 @@
+#BSUB -J "mpi_2_400x600"
+#BSUB -x
+#BSUB -n 2
+#BSUB -R "span[ptile=20]"
+#BSUB -W 00:15
+#BSUB -o "mpi_2_400x600.%J.out"
+#BSUB -e "mpi_2_400x600.%J.err"
+. /polusfs/setenv/setup.SMPI
+mpiexec ./prog_mpi 400 600

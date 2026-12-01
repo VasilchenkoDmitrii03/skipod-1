@@ -1,0 +1,11 @@
+#BSUB -J "hybrid_4x4_800x1200"
+#BSUB -x
+#BSUB -n 16
+#BSUB -R "span[ptile=16]"
+#BSUB -W 00:15
+#BSUB -o "hybrid_4x4_800x1200.%J.out"
+#BSUB -e "hybrid_4x4_800x1200.%J.err"
+. /polusfs/setenv/setup.SMPI
+export OMP_NUM_THREADS=4
+export OMP_PROC_BIND=false
+mpiexec --bind-to none -npernode 4 -x OMP_NUM_THREADS -x OMP_PROC_BIND ./prog_hybrid 800 1200

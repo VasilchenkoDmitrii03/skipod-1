@@ -48,7 +48,7 @@ int main(int argc, char **argv)
     nthreads = omp_get_max_threads();
 #endif
 
-    // Шаги сетки и параметр фиктивной области eps = h^2
+    // Шаги сетки и параметр фиктивной области
     h1 = (B1 - A1) / M;
     h2 = (B2 - A2) / N;
     h = h1 > h2 ? h1 : h2;
@@ -57,7 +57,7 @@ int main(int argc, char **argv)
     hh = h1 * h2;
     max_iter = (M - 1) * (N - 1);
 
-    // Все сеточные функции — одномерные массивы размера (M+1)*(N+1)
+    // Сеточные функции храним в одномерных массивах по числу узлов
     sz = (size_t)(M + 1) * (N + 1);
     w    = calloc(sz, sizeof(double));
     r    = calloc(sz, sizeof(double));
@@ -76,11 +76,7 @@ int main(int argc, char **argv)
 
     t0 = wtime();
 
-    /*
-     * Коэффициенты Q_ij, F_ij и правая часть B = F + Q*v0
-     * В граничные узлы кладём само v0 = phi, чтобы ниже применять оператор
-     * ко всем внутренним узлам единой пятиточечной формулой
-     */
+    // Считаем коэффициенты в узлах, на границе сразу ставим граничные значения
 #pragma omp parallel for private(j)
     for (i = 0; i <= M; i++) {
         for (j = 0; j <= N; j++) {
@@ -97,7 +93,7 @@ int main(int argc, char **argv)
         }
     }
 
-    // Старт метода: r0 = B - A*w0, z0 = D^{-1}*r0, p1 = z0
+    // Первый шаг метода
     zr = 0.0;
 #pragma omp parallel for private(j) reduction(+:zr)
     for (i = 1; i < M; i++) {
@@ -115,7 +111,7 @@ int main(int argc, char **argv)
     zr *= hh;
 
     for (iter = 1; iter <= max_iter; iter++) {
-        // Ap = A*p и знаменатель шага (Ap, p)_E
+        // Применяем оператор к направлению спуска
         pAp = 0.0;
 #pragma omp parallel for private(j) reduction(+:pAp)
         for (i = 1; i < M; i++) {
@@ -129,7 +125,7 @@ int main(int argc, char **argv)
         }
         alpha = zr / (pAp * hh);
 
-        // Шаг вдоль p: обновляем w, r, z, попутно считаем (p,p) и (z,r)
+        // Делаем шаг: обновляем решение и невязку
         pp = 0.0;
         zr_new = 0.0;
 #pragma omp parallel for private(j) reduction(+:pp,zr_new)
@@ -145,13 +141,13 @@ int main(int argc, char **argv)
         }
         zr_new *= hh;
 
-        // Остановка по норме приращения: ||w^{k+1}-w^k||_E = |alpha|*||p||_E
+        // Решение почти перестало меняться — заканчиваем
         diff = fabs(alpha) * sqrt(pp * hh);
         if (diff < delta) {
             break;
         }
 
-        // Новое сопряжённое направление p = z + beta*p
+        // Готовим следующее направление спуска
         beta = zr_new / zr;
         zr = zr_new;
 #pragma omp parallel for private(j)
@@ -169,7 +165,7 @@ int main(int argc, char **argv)
     t1 = wtime();
 
     {
-        // Контрольные величины для сверяки верси1 между собой
+        // Контрольные числа, чтобы сверить версии между собой
         double sum = 0.0, wmax = -1e300;
 #ifdef CHECK_EXACT
         double err = 0.0;
@@ -200,7 +196,7 @@ int main(int argc, char **argv)
         printf("\n");
     }
 
-    // Выгрузка по запрсоу
+    // По запросу выгружаем решение в файл
     if (out) {
         FILE *fp = fopen(out, "w");
         if (fp) {
